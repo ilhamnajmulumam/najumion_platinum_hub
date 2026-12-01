@@ -1,0 +1,86 @@
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500&display=swap');
+@import 'tailwindcss';
+
+@theme {
+    --font-sans: 'Inter', ui-sans-serif, system-ui, sans-serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, monospace;
+
+    /* Surfaces — obsidian to midnight navy */
+    --color-void: #04060d;
+    --color-obsidian: #070b18;
+    --color-midnight: #0b1530;
+    --color-surface: rgb(255 255 255 / 0.04);
+    --color-surface-strong: rgb(255 255 255 / 0.07);
+    --color-line: rgb(255 255 255 / 0.09);
+    --color-line-strong: rgb(255 255 255 / 0.16);
+
+    /* Text */
+    --color-fg: #f4f6fb;
+    --color-fg-muted: #a3adc4;
+    --color-fg-subtle: #6d7894;
+
+    /* PlayStation cobalt */
+    --color-cobalt: #2a6bf2;
+    --color-cobalt-bright: #4c8bff;
+    --color-cobalt-deep: #0b3fb0;
+
+    /* Trophy metals (base tones; the icon renders the metallic sheen) */
+    --color-bronze: #d08a58;
+    --color-silver: #c9d1dc;
+    --color-gold: #f0c75e;
+    --color-platinum: #b8d6ff;
+
+    /* Second profile in a comparison */
+    --color-rival: #f2a65a;
+
+    --color-danger: #ff6b7d;
+    --color-success: #4ad6a0;
+
+    --ease-out-quint: cubic-bezier(0.23, 1, 0.32, 1);
+}
+
+@utility glass {
+    background-color: rgb(16 24 48 / 0.55);
+    border: 1px solid var(--color-line);
+    backdrop-filter: blur(24px) saturate(140%);
+    -webkit-backdrop-filter: blur(24px) saturate(140%);
+    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.05);
+}
+
+@utility ps-backdrop {
+    background-color: var(--color-obsidian);
+    background-image:
+        radial-gradient(
+            60rem 36rem at 85% -10%,
+            rgb(42 107 242 / 0.22),
+            transparent 60%
+        ),
+        radial-gradient(
+            48rem 30rem at -10% 20%,
+            rgb(30 60 160 / 0.18),
+            transparent 60%
+        ),
+        linear-gradient(180deg, #0b1530 0%, #070b18 45%, #04060d 100%);
+}
+
+html,
+body,
+#root {
+    height: 100%;
+}
+
+body {
+    background: var(--color-void);
+    color: var(--color-fg);
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        transition-duration: 0.01ms !important;
+        animation-duration: 0.01ms !important;
+    }
+}
