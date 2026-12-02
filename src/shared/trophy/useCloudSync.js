@@ -214,7 +214,7 @@ export function useCloudSync({ snapshot, applyRemote, enabled = true }) {
             setStatus(navigator.onLine ? 'error' : 'offline');
             setMessage(
                 denied
-                    ? 'permission denied — jalankan perintah GRANT dari supabase_setup.sql di SQL Editor'
+                    ? `${e.message}. Jalankan perintah GRANT dari supabase_setup.sql di SQL Editor (di proyek yang sama dengan file .env).`
                     : (e?.message ?? 'Sinkronisasi gagal.'),
             );
         } finally {
