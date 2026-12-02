@@ -1,0 +1,41 @@
+# OPSIONAL. Simpan sebagai: .github/workflows/keepalive.yml
+#
+# Proyek Supabase paket gratis dijeda bila 1 minggu tanpa aktivitas database.
+# Workflow ini mengirim satu permintaan ringan ke database tiap Senin dan Kamis
+# supaya proyek tidak dijeda. Membaca URL dan kunci dari file .env di repository.
+#
+# SYARAT: jalankan baris opsional `grant select ... to anon` di bagian bawah
+# supabase_setup.sql. Tanpa itu, permintaan ini ditolak (permission denied) dan
+# workflow akan gagal.
+#
+# Catatan:
+# - Ini upaya terbaik, bukan jaminan. Bila proyek tetap dijeda, buka dashboard
+#   Supabase lalu klik Restore. Data tidak hilang saat dijeda.
+# - GitHub dapat menonaktifkan workflow terjadwal di repository public yang tidak
+#   ada aktivitasnya selama 60 hari. Aktifkan lagi dari tab Actions bila itu terjadi.
+
+name: Keep Supabase awake
+
+on:
+    schedule:
+        - cron: '0 3 * * 1,4'
+    workflow_dispatch:
+
+permissions:
+    contents: read
+
+jobs:
+    ping:
+        runs-on: ubuntu-latest
+        steps:
+            - name: Checkout
+              uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+            - name: Ping database
+              run: |
+                  set -a
+                  . ./.env
+                  set +a
+                  curl --fail --silent --show-error \
+                    "${VITE_SUPABASE_URL}/rest/v1/user_data?select=user_id&limit=1" \
+                    -H "apikey: ${VITE_SUPABASE_PUBLISHABLE_KEY}" \
+                    -H "Authorization: Bearer ${VITE_SUPABASE_PUBLISHABLE_KEY}"

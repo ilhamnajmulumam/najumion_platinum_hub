@@ -1,5 +1,7 @@
 import { useRef, useState } from 'react';
-import { Download, RotateCcw, Upload } from 'lucide-react';
+import { Cloud, Download, RotateCcw, Upload } from 'lucide-react';
+
+import CloudPanel from './CloudPanel';
 
 const APP_ID = 'trophy-log';
 const VERSION = 1;
@@ -8,16 +10,21 @@ function isPlainObject(v) {
     return v !== null && typeof v === 'object' && !Array.isArray(v);
 }
 
+const barButton =
+    'inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-fg-muted transition-colors duration-150 ease-out hover:bg-white/10 hover:text-fg';
+
 export default function BackupControls({
     progress,
     guide,
     items,
     playtime,
+    cloud,
     onImport,
     onReset,
 }) {
     const inputRef = useRef(null);
     const [message, setMessage] = useState('');
+    const [cloudOpen, setCloudOpen] = useState(false);
 
     function flash(text) {
         setMessage(text);
@@ -52,7 +59,7 @@ export default function BackupControls({
         if (!file) return;
         try {
             const data = JSON.parse(await file.text());
-            // `items` opsional supaya backup lama (sebelum tab Items) tetap bisa diimpor.
+            // `items` dan `playtime` opsional supaya backup lama tetap bisa diimpor.
             if (
                 data?.app !== APP_ID ||
                 !isPlainObject(data.progress) ||
@@ -84,13 +91,25 @@ export default function BackupControls({
     function handleReset() {
         if (
             !window.confirm(
-                'Semua progres (trophy, roadmap, items, playtime) akan dihapus dan kembali ke 0. Lanjutkan?',
+                'Semua progres (trophy, roadmap, items, playtime) akan dihapus dan kembali ke 0. ' +
+                    'Jika Anda login ke Cloud, data di cloud ikut terhapus. Lanjutkan?',
             )
         )
             return;
         onReset();
         flash('Semua progres sudah di-reset ke 0.');
     }
+
+    // Titik status di tombol Cloud
+    const dot = !cloud?.user
+        ? null
+        : cloud.status === 'error'
+          ? 'bg-danger'
+          : cloud.status === 'syncing'
+            ? 'bg-cobalt-bright'
+            : cloud.status === 'synced'
+              ? 'bg-success'
+              : 'bg-fg-subtle';
 
     return (
         <div className="fixed bottom-4 right-4 z-30 flex flex-col items-end gap-2">
@@ -102,18 +121,32 @@ export default function BackupControls({
                     {message}
                 </p>
             )}
+            {cloud?.configured && cloudOpen && <CloudPanel cloud={cloud} />}
             <div className="glass flex items-center gap-1 rounded-full p-1 text-sm">
+                {cloud?.configured && (
+                    <button
+                        type="button"
+                        onClick={() => setCloudOpen(!cloudOpen)}
+                        aria-expanded={cloudOpen}
+                        className={barButton}
+                    >
+                        <Cloud className="size-4" /> Cloud
+                        {dot && (
+                            <span className={`size-2 rounded-full ${dot}`} />
+                        )}
+                    </button>
+                )}
                 <button
                     type="button"
                     onClick={handleExport}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-fg-muted transition-colors duration-150 ease-out hover:bg-white/10 hover:text-fg"
+                    className={barButton}
                 >
                     <Download className="size-4" /> Export
                 </button>
                 <button
                     type="button"
                     onClick={() => inputRef.current?.click()}
-                    className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-fg-muted transition-colors duration-150 ease-out hover:bg-white/10 hover:text-fg"
+                    className={barButton}
                 >
                     <Upload className="size-4" /> Import
                 </button>

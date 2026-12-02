@@ -12,6 +12,7 @@ import BackupControls from './components/BackupControls';
 import { GAMES, SEED_PROGRESS } from './shared/trophy/data';
 import { SEED_GUIDE } from './shared/trophy/guides';
 import { SEED_ITEMS } from './shared/trophy/items';
+import { useCloudSync } from './shared/trophy/useCloudSync';
 import {
     EMPTY_PLAYTIME,
     sanitizePlaytime,
@@ -163,6 +164,28 @@ export default function App({
         setPlaytime(EMPTY_PLAYTIME);
     };
 
+    // Terapkan data dari cloud ke semua state, lalu kembalikan hasil ternormalisasi
+    const applyRemote = (remote) => {
+        const next = {
+            progress: normalize(remote?.progress ?? {}),
+            guide: normalize(remote?.guide ?? {}),
+            items: normalize(remote?.items ?? {}),
+            playtime: sanitizePlaytime(remote?.playtime),
+        };
+        setProgress(next.progress);
+        setGuide(next.guide);
+        setItems(next.items);
+        setPlaytime(next.playtime);
+        return next;
+    };
+
+    // Sinkronisasi ke Supabase (nonaktif otomatis bila .env belum diisi)
+    const cloud = useCloudSync({
+        snapshot: { progress, guide, items, playtime },
+        applyRemote,
+        enabled: persist,
+    });
+
     let content;
 
     if (screen === TRACKER) {
@@ -269,6 +292,7 @@ export default function App({
                 guide={guide}
                 items={items}
                 playtime={playtime}
+                cloud={cloud}
                 onImport={handleImport}
                 onReset={handleReset}
             />
