@@ -112,7 +112,7 @@ export default function BackupControls({
               : 'bg-fg-subtle';
 
     return (
-        <div className="fixed bottom-4 right-4 z-30 flex flex-col items-end gap-2">
+        <div className="flex flex-col items-end gap-2">
             {message && (
                 <p
                     role="status"

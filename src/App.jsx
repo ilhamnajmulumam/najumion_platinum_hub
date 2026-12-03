@@ -7,6 +7,7 @@ import GameItems from './components/GameItems';
 import GamePlaytime from './components/GamePlaytime';
 import PlaytimeOverview from './components/PlaytimeOverview';
 import CompareProfiles from './components/CompareProfiles';
+import ActiveTimer from './components/ActiveTimer';
 import BackupControls from './components/BackupControls';
 
 import { GAMES, SEED_PROGRESS } from './shared/trophy/data';
@@ -287,15 +288,29 @@ export default function App({
     return (
         <>
             {content}
-            <BackupControls
-                progress={progress}
-                guide={guide}
-                items={items}
-                playtime={playtime}
-                cloud={cloud}
-                onImport={handleImport}
-                onReset={handleReset}
-            />
+            {/* Pojok kanan bawah: pemutar mini stopwatch + tombol backup/cloud */}
+            <div className="fixed bottom-4 right-4 z-30 flex flex-col items-end gap-2">
+                {playtime.active && (
+                    <ActiveTimer
+                        active={playtime.active}
+                        hidden={
+                            screen === PLAYTIME &&
+                            gameId === playtime.active.gameId
+                        }
+                        onStop={stopFromLibrary}
+                        onOpen={() => openPlaytime(playtime.active.gameId)}
+                    />
+                )}
+                <BackupControls
+                    progress={progress}
+                    guide={guide}
+                    items={items}
+                    playtime={playtime}
+                    cloud={cloud}
+                    onImport={handleImport}
+                    onReset={handleReset}
+                />
+            </div>
         </>
     );
 }
