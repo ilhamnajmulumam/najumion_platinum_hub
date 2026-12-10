@@ -5,7 +5,7 @@ import { gameStats } from './logic';
 import { ProgressBar } from './ProgressBar';
 import { TierCounts } from './TierCounts';
 
-/** The game, how far along it is, and the Trophies / Roadmap / Items / Playtime switch beneath. */
+/** The game, how far along it is, and the Trophies / Roadmap / Items / Map / Playtime switch beneath. */
 export function GameHeader({
     game,
     unlocked,
@@ -32,6 +32,11 @@ export function GameHeader({
             id: 'items',
             label: 'Items',
             count: items ? `${items.done}/${items.total}` : '',
+        },
+        {
+            id: 'map',
+            label: 'Map',
+            count: '',
         },
         {
             id: 'playtime',

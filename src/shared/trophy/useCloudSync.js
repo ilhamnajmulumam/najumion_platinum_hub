@@ -51,7 +51,10 @@ function isEmptySnapshot(s) {
         !hasEntries(s.guide) &&
         !hasEntries(s.items) &&
         s.playtime.sessions.length === 0 &&
-        !s.playtime.active
+        !s.playtime.active &&
+        Object.keys(s.mapData?.maps ?? {}).length === 0 &&
+        Object.keys(s.mapData?.pins ?? {}).length === 0 &&
+        Object.keys(s.mapData?.areas ?? {}).length === 0
     );
 }
 

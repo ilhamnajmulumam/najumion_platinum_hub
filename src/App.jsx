@@ -4,6 +4,7 @@ import Library from './components/Library';
 import GameTracker from './components/GameTracker';
 import GameGuide from './components/GameGuide';
 import GameItems from './components/GameItems';
+import GameMap from './components/GameMap';
 import GamePlaytime from './components/GamePlaytime';
 import PlaytimeOverview from './components/PlaytimeOverview';
 import CompareProfiles from './components/CompareProfiles';
@@ -13,6 +14,7 @@ import BackupControls from './components/BackupControls';
 import { GAMES, SEED_PROGRESS } from './shared/trophy/data';
 import { SEED_GUIDE } from './shared/trophy/guides';
 import { SEED_ITEMS } from './shared/trophy/items';
+import { sanitizeMapData } from './shared/trophy/mapData';
 import { useCloudSync } from './shared/trophy/useCloudSync';
 import {
     EMPTY_PLAYTIME,
@@ -24,6 +26,7 @@ const LIBRARY = 'library';
 const TRACKER = 'tracker';
 const GUIDE = 'guide';
 const ITEMS = 'items';
+const MAP = 'map';
 const PLAYTIME = 'playtime';
 const PLAYTIME_ALL = 'playtime-all';
 const COMPARE = 'compare';
@@ -32,6 +35,7 @@ const STORAGE_KEY = 'trophy-log:progress:v1';
 const GUIDE_KEY = 'trophy-log:guide:v1';
 const ITEMS_KEY = 'trophy-log:items:v1';
 const PLAYTIME_KEY = 'trophy-log:playtime:v1';
+const MAP_KEY = 'trophy-log:map:v1';
 
 // Membaca data dari Local Storage
 function load(key) {
@@ -89,6 +93,11 @@ export default function App({
         sanitizePlaytime(persist ? load(PLAYTIME_KEY) : null),
     );
 
+    // Peta: peta tambahan dan posisi pin item
+    const [mapData, setMapData] = useState(() =>
+        sanitizeMapData(persist ? load(MAP_KEY) : null),
+    );
+
     // Simpan progres trophy
     useEffect(() => {
         if (persist) {
@@ -116,6 +125,13 @@ export default function App({
             save(PLAYTIME_KEY, playtime);
         }
     }, [playtime, persist]);
+
+    // Simpan data peta
+    useEffect(() => {
+        if (persist) {
+            save(MAP_KEY, mapData);
+        }
+    }, [mapData, persist]);
 
     // Navigasi halaman
     const navigate = (section) => {
@@ -145,6 +161,7 @@ export default function App({
     const switchTab = (tab) => {
         if (tab === 'guide') setScreen(GUIDE);
         else if (tab === 'items') setScreen(ITEMS);
+        else if (tab === 'map') setScreen(MAP);
         else if (tab === 'playtime') setScreen(PLAYTIME);
         else setScreen(TRACKER);
     };
@@ -155,6 +172,7 @@ export default function App({
         setGuide(normalize(data.guide));
         if (data.items) setItems(normalize(data.items));
         if (data.playtime) setPlaytime(sanitizePlaytime(data.playtime));
+        if (data.mapData) setMapData(sanitizeMapData(data.mapData));
     };
 
     // Kembalikan semua progres ke 0
@@ -172,17 +190,23 @@ export default function App({
             guide: normalize(remote?.guide ?? {}),
             items: normalize(remote?.items ?? {}),
             playtime: sanitizePlaytime(remote?.playtime),
+            // Cloud/backup lama tanpa data peta: pertahankan peta di perangkat ini
+            mapData:
+                remote?.mapData === undefined
+                    ? mapData
+                    : sanitizeMapData(remote.mapData),
         };
         setProgress(next.progress);
         setGuide(next.guide);
         setItems(next.items);
         setPlaytime(next.playtime);
+        setMapData(next.mapData);
         return next;
     };
 
     // Sinkronisasi ke Supabase (nonaktif otomatis bila .env belum diisi)
     const cloud = useCloudSync({
-        snapshot: { progress, guide, items, playtime },
+        snapshot: { progress, guide, items, playtime, mapData },
         applyRemote,
         enabled: persist,
     });
@@ -230,6 +254,23 @@ export default function App({
                 guideProgress={guide}
                 itemProgress={items}
                 onItemsChange={setItems}
+                onTab={switchTab}
+                onBack={() => setScreen(LIBRARY)}
+                onNavigate={navigate}
+            />
+        );
+    } else if (screen === MAP) {
+        // Peta item + checklist
+        content = (
+            <GameMap
+                key={gameId}
+                gameId={gameId}
+                progress={progress}
+                guideProgress={guide}
+                itemProgress={items}
+                mapData={mapData}
+                onItemsChange={setItems}
+                onMapDataChange={setMapData}
                 onTab={switchTab}
                 onBack={() => setScreen(LIBRARY)}
                 onNavigate={navigate}
@@ -306,6 +347,7 @@ export default function App({
                     guide={guide}
                     items={items}
                     playtime={playtime}
+                    mapData={mapData}
                     cloud={cloud}
                     onImport={handleImport}
                     onReset={handleReset}

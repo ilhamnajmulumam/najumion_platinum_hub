@@ -18,6 +18,7 @@ export default function BackupControls({
     guide,
     items,
     playtime,
+    mapData,
     cloud,
     onImport,
     onReset,
@@ -40,6 +41,7 @@ export default function BackupControls({
             guide,
             items,
             playtime,
+            mapData,
         };
         const blob = new Blob([JSON.stringify(payload, null, 2)], {
             type: 'application/json',
@@ -65,7 +67,9 @@ export default function BackupControls({
                 !isPlainObject(data.progress) ||
                 !isPlainObject(data.guide) ||
                 (data.items !== undefined && !isPlainObject(data.items)) ||
-                (data.playtime !== undefined && !isPlainObject(data.playtime))
+                (data.playtime !== undefined &&
+                    !isPlainObject(data.playtime)) ||
+                (data.mapData !== undefined && !isPlainObject(data.mapData))
             ) {
                 flash('File tidak valid: bukan backup Trophy Log.');
                 return;
@@ -81,6 +85,7 @@ export default function BackupControls({
                 guide: data.guide,
                 items: data.items ?? null,
                 playtime: data.playtime ?? null,
+                mapData: data.mapData ?? null,
             });
             flash('Progres berhasil dipulihkan.');
         } catch {
