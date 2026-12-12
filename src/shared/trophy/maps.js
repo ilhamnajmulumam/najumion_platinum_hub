@@ -37,6 +37,27 @@ export const MAPS = {
     // ],
 };
 
+// Ikon pin bawaan, terlihat oleh SEMUA pengunjung. Urutan prioritas (yang pertama menang):
+//   items[idItem]  >  categories[namaKategori]  >  game  >  ikon standar
+// Tiap spesifikasi: { kind: 'preset' | 'emoji' | 'image', value, color }
+//   preset : value = nama di ICON_PRESETS (src/shared/trophy/mapIcons.js), mis. 'flower'
+//   emoji  : value = emoji, mis. '🌸'
+//   image  : value = file di public/ (mis. 'icons/flower.png') atau URL https://
+//   color  : warna lingkaran pin, format '#rrggbb' (opsional)
+// Ikon yang Anda atur lewat tombol "Icons" di tab Map bersifat pribadi per akun.
+// Tombol "Publish" di tab Map membuatkan kode untuk ditempel di sini.
+export const ICONS = {
+    // astro: {
+    //     game: { kind: 'preset', value: 'pin', color: '#3b6cf0' },
+    //     categories: { Collectibles: { kind: 'emoji', value: '🧩' } },
+    //     items: { 'astro-i-3': { kind: 'preset', value: 'star', color: '#f59e0b' } },
+    // },
+};
+
 export function defaultMapsFor(gameId) {
     return MAPS[gameId] ?? [];
+}
+
+export function defaultIconsFor(gameId) {
+    return ICONS[gameId] ?? null;
 }

@@ -54,7 +54,8 @@ function isEmptySnapshot(s) {
         !s.playtime.active &&
         Object.keys(s.mapData?.maps ?? {}).length === 0 &&
         Object.keys(s.mapData?.pins ?? {}).length === 0 &&
-        Object.keys(s.mapData?.areas ?? {}).length === 0
+        Object.keys(s.mapData?.areas ?? {}).length === 0 &&
+        Object.keys(s.mapData?.icons ?? {}).length === 0
     );
 }
 

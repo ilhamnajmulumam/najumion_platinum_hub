@@ -15,6 +15,9 @@ import { AppShell } from '../shared/trophy/AppShell';
 import { Segmented } from '../shared/trophy/Controls';
 import { GAMES, SEED_PROGRESS } from '../shared/trophy/data';
 import { GameHeader } from '../shared/trophy/GameHeader';
+import IconEditor from './IconEditor';
+import IconGlyph from './IconGlyph';
+import PublishPanel from './PublishPanel';
 import { guideFor, guideStats, SEED_GUIDE } from '../shared/trophy/guides';
 import {
     groupByCategory,
@@ -30,14 +33,17 @@ import {
     EMPTY_MAPDATA,
     focusRect,
     focusView,
+    luminance,
     mapsFor,
     panView,
     parseEmbedSrc,
     pinsFor,
     pointInRect,
+    readableOn,
     removeArea,
     removeMap,
     removePin,
+    resolveIcon,
     resolveSrc,
     setPin,
     zoomView,
@@ -106,12 +112,15 @@ export default function GameMap(props) {
     const [newKind, setNewKind] = useState('image'); // 'image' | 'embed'
     const [addError, setAddError] = useState('');
     const [showRef, setShowRef] = useState(false);
+    const [iconsOpen, setIconsOpen] = useState(false);
+    const [publishOpen, setPublishOpen] = useState(false);
     const [refId, setRefId] = useState(null);
     const frameRef = useRef(null);
     const stageRef = useRef(null);
 
     const current = maps.find((m) => m.id === mapId) ?? maps[0] ?? null;
     const isEmbed = current?.kind === 'embed';
+    const iconOf = (it) => resolveIcon(mapData, game.id, it);
     // Peta embed bisa dipakai sebagai referensi di samping peta gambar sendiri
     const refMaps = maps.filter((m) => m.kind === 'embed');
     const refMap = refMaps.find((m) => m.id === refId) ?? refMaps[0] ?? null;
@@ -377,6 +386,26 @@ export default function GameMap(props) {
                                 </label>
                             </>
                         )}
+                        {items.length > 0 && (
+                            <button
+                                type="button"
+                                aria-pressed={iconsOpen}
+                                onClick={() => setIconsOpen(!iconsOpen)}
+                                className={chipClass(iconsOpen)}
+                            >
+                                Icons
+                            </button>
+                        )}
+                        {maps.length > 0 && (
+                            <button
+                                type="button"
+                                aria-pressed={publishOpen}
+                                onClick={() => setPublishOpen(!publishOpen)}
+                                className={chipClass(publishOpen)}
+                            >
+                                Publish
+                            </button>
+                        )}
                         {current && !isEmbed && refMap && (
                             <button
                                 type="button"
@@ -405,6 +434,24 @@ export default function GameMap(props) {
                             </button>
                         )}
                     </div>
+
+                    {iconsOpen && (
+                        <IconEditor
+                            gameId={game.id}
+                            items={items}
+                            mapData={mapData}
+                            onChange={commitMap}
+                            onClose={() => setIconsOpen(false)}
+                        />
+                    )}
+
+                    {publishOpen && (
+                        <PublishPanel
+                            gameId={game.id}
+                            mapData={mapData}
+                            onClose={() => setPublishOpen(false)}
+                        />
+                    )}
 
                     {adding && (
                         <div className="glass flex flex-col gap-3 rounded-2xl p-4">
@@ -675,6 +722,7 @@ export default function GameMap(props) {
                                     collected={collected}
                                     placing={Boolean(placingId)}
                                     drawing={drawName !== null}
+                                    iconOf={iconOf}
                                     areas={areas}
                                     showAreas={showAreas}
                                     activeAreaId={activeAreaId}
@@ -872,6 +920,7 @@ export default function GameMap(props) {
                                             const pin = pins[it.id];
                                             const here =
                                                 pin && pin.map === current?.id;
+                                            const ic = iconOf(it);
                                             return (
                                                 <li
                                                     key={it.id}
@@ -896,6 +945,22 @@ export default function GameMap(props) {
                                                             />
                                                         )}
                                                     </button>
+                                                    <span
+                                                        aria-hidden
+                                                        className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full"
+                                                        style={{
+                                                            backgroundColor:
+                                                                ic.color,
+                                                        }}
+                                                    >
+                                                        <IconGlyph
+                                                            spec={ic}
+                                                            color={readableOn(
+                                                                ic.color,
+                                                            )}
+                                                            className="size-3"
+                                                        />
+                                                    </span>
                                                     <button
                                                         type="button"
                                                         onClick={() =>
@@ -1027,6 +1092,7 @@ function MapViewer({
     collected,
     placing,
     drawing,
+    iconOf,
     areas,
     showAreas,
     activeAreaId,
@@ -1225,6 +1291,7 @@ function MapViewer({
                     {pins.map(({ item, x, y }) => {
                         const has = collected.has(item.id);
                         const sel = item.id === selectedId;
+                        const spec = iconOf(item);
                         return (
                             <button
                                 key={item.id}
@@ -1244,19 +1311,34 @@ function MapViewer({
                                 }}
                             >
                                 <span
-                                    className={`grid size-7 place-items-center rounded-full border-2 shadow-lg transition-colors duration-150 ease-out ${
+                                    className={`relative grid size-7 place-items-center rounded-full border-2 shadow-lg transition-colors duration-150 ease-out ${
                                         has
-                                            ? 'border-white bg-white text-void'
-                                            : 'border-white/80 bg-cobalt text-white'
+                                            ? 'border-white bg-white'
+                                            : 'border-white/80'
                                     } ${sel ? 'ring-4 ring-cobalt-bright/60' : ''}`}
+                                    style={
+                                        has
+                                            ? undefined
+                                            : { backgroundColor: spec.color }
+                                    }
                                 >
-                                    {has ? (
-                                        <Check
-                                            className="size-4"
-                                            strokeWidth={3}
-                                        />
-                                    ) : (
-                                        <MapPin className="size-4" />
+                                    <IconGlyph
+                                        spec={spec}
+                                        color={
+                                            has
+                                                ? luminance(spec.color) > 0.85
+                                                    ? '#111827'
+                                                    : spec.color
+                                                : readableOn(spec.color)
+                                        }
+                                    />
+                                    {has && (
+                                        <span className="absolute -right-1.5 -top-1.5 grid size-4 place-items-center rounded-full bg-cobalt text-white ring-2 ring-white">
+                                            <Check
+                                                className="size-3"
+                                                strokeWidth={3}
+                                            />
+                                        </span>
                                     )}
                                 </span>
                             </button>
