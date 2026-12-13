@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
     Check,
     MapPin,
@@ -22,6 +22,7 @@ import { guideFor, guideStats, SEED_GUIDE } from '../shared/trophy/guides';
 import {
     groupByCategory,
     itemsFor,
+    regionsOf,
     SEED_ITEMS,
     toggleItem,
 } from '../shared/trophy/items';
@@ -102,6 +103,7 @@ export default function GameMap(props) {
     const [hidePinsDone, setHidePinsDone] = useState(false);
     const [query, setQuery] = useState('');
     const [hideDone, setHideDone] = useState(false);
+    const [region, setRegion] = useState('all');
     const [activeAreaId, setActiveAreaId] = useState(null);
     const [areaForm, setAreaForm] = useState(null); // null | { name }
     const [drawName, setDrawName] = useState(null); // string = sedang menggambar area
@@ -297,8 +299,10 @@ export default function GameMap(props) {
         };
     };
 
+    const regions = regionsOf(items);
     const listItems = items.filter(
         (it) =>
+            (region === 'all' || it.region === region) &&
             (!activeArea || inArea(it, activeArea)) &&
             (!hideDone || !collected.has(it.id)) &&
             (!q || (it.name + ' ' + it.description).toLowerCase().includes(q)),
@@ -870,6 +874,22 @@ export default function GameMap(props) {
                         </label>
                     </div>
 
+                    {regions.length > 1 && (
+                        <select
+                            value={region}
+                            onChange={(e) => setRegion(e.target.value)}
+                            aria-label="Region"
+                            className={`${inputClass}`}
+                        >
+                            <option value="all">All regions</option>
+                            {regions.map((r) => (
+                                <option key={r} value={r}>
+                                    {r}
+                                </option>
+                            ))}
+                        </select>
+                    )}
+
                     {activeArea && (
                         <p className="px-1 text-xs text-fg-subtle">
                             Showing items in{' '}
@@ -915,161 +935,204 @@ export default function GameMap(props) {
                                         </span>
                                     </h2>
                                     <ul className="glass divide-y divide-line overflow-hidden rounded-2xl">
-                                        {list.map((it) => {
+                                        {list.map((it, idx) => {
                                             const has = collected.has(it.id);
                                             const pin = pins[it.id];
                                             const here =
                                                 pin && pin.map === current?.id;
                                             const ic = iconOf(it);
+                                            const startsRegion =
+                                                it.region &&
+                                                list.some(
+                                                    (x) =>
+                                                        x.region !==
+                                                        list[0].region,
+                                                ) &&
+                                                (idx === 0 ||
+                                                    list[idx - 1].region !==
+                                                        it.region);
+                                            const inRegion = startsRegion
+                                                ? list.filter(
+                                                      (x) =>
+                                                          x.region ===
+                                                          it.region,
+                                                  )
+                                                : [];
                                             return (
-                                                <li
-                                                    key={it.id}
-                                                    className={`flex items-start gap-2.5 px-3 py-2.5 ${it.id === selectedId ? 'bg-cobalt/15' : ''}`}
-                                                >
-                                                    <button
-                                                        type="button"
-                                                        role="checkbox"
-                                                        aria-checked={has}
-                                                        aria-label={`Mark ${it.name} as collected`}
-                                                        onClick={() => tick(it)}
-                                                        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border transition-[background-color,border-color] duration-150 ease-out ${
-                                                            has
-                                                                ? 'border-white bg-white text-void'
-                                                                : 'border-line-strong hover:border-cobalt-bright'
-                                                        }`}
+                                                <Fragment key={it.id}>
+                                                    {startsRegion && (
+                                                        <li className="flex items-center justify-between bg-white/3 px-3 py-1.5 text-xs font-medium text-fg-muted">
+                                                            <span>
+                                                                {it.region}
+                                                            </span>
+                                                            <span className="tabular-nums text-fg-subtle">
+                                                                {
+                                                                    inRegion.filter(
+                                                                        (x) =>
+                                                                            collected.has(
+                                                                                x.id,
+                                                                            ),
+                                                                    ).length
+                                                                }
+                                                                /
+                                                                {
+                                                                    inRegion.length
+                                                                }
+                                                            </span>
+                                                        </li>
+                                                    )}
+                                                    <li
+                                                        className={`flex items-start gap-2.5 px-3 py-2.5 ${it.id === selectedId ? 'bg-cobalt/15' : ''}`}
                                                     >
-                                                        {has && (
-                                                            <Check
-                                                                className="size-3.5"
-                                                                strokeWidth={3}
-                                                            />
-                                                        )}
-                                                    </button>
-                                                    <span
-                                                        aria-hidden
-                                                        className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full"
-                                                        style={{
-                                                            backgroundColor:
-                                                                ic.color,
-                                                        }}
-                                                    >
-                                                        <IconGlyph
-                                                            spec={ic}
-                                                            color={readableOn(
-                                                                ic.color,
-                                                            )}
-                                                            className="size-3"
-                                                        />
-                                                    </span>
-                                                    <button
-                                                        type="button"
-                                                        onClick={() =>
-                                                            pin
-                                                                ? locate(it)
-                                                                : setSelectedId(
-                                                                      it.id,
-                                                                  )
-                                                        }
-                                                        className="min-w-0 flex-1 text-left"
-                                                    >
-                                                        <span
-                                                            className={`block text-sm leading-snug ${has ? 'text-fg-muted line-through decoration-fg-subtle/60' : 'font-medium'}`}
+                                                        <button
+                                                            type="button"
+                                                            role="checkbox"
+                                                            aria-checked={has}
+                                                            aria-label={`Mark ${it.name} as collected`}
+                                                            onClick={() =>
+                                                                tick(it)
+                                                            }
+                                                            className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border transition-[background-color,border-color] duration-150 ease-out ${
+                                                                has
+                                                                    ? 'border-white bg-white text-void'
+                                                                    : 'border-line-strong hover:border-cobalt-bright'
+                                                            }`}
                                                         >
-                                                            {it.name}
+                                                            {has && (
+                                                                <Check
+                                                                    className="size-3.5"
+                                                                    strokeWidth={
+                                                                        3
+                                                                    }
+                                                                />
+                                                            )}
+                                                        </button>
+                                                        <span
+                                                            aria-hidden
+                                                            className="mt-0.5 grid size-5 shrink-0 place-items-center rounded-full"
+                                                            style={{
+                                                                backgroundColor:
+                                                                    ic.color,
+                                                            }}
+                                                        >
+                                                            <IconGlyph
+                                                                spec={ic}
+                                                                color={readableOn(
+                                                                    ic.color,
+                                                                )}
+                                                                className="size-3"
+                                                            />
                                                         </span>
-                                                        <span className="mt-0.5 block text-xs text-fg-subtle">
-                                                            {pin
-                                                                ? here
-                                                                    ? 'Placed on this map'
-                                                                    : `On ${mapName(pin.map)}`
-                                                                : 'Not placed yet'}
-                                                        </span>
-                                                    </button>
-                                                    <div className="flex shrink-0 items-center">
-                                                        {pin ? (
-                                                            <>
+                                                        <button
+                                                            type="button"
+                                                            onClick={() =>
+                                                                pin
+                                                                    ? locate(it)
+                                                                    : setSelectedId(
+                                                                          it.id,
+                                                                      )
+                                                            }
+                                                            className="min-w-0 flex-1 text-left"
+                                                        >
+                                                            <span
+                                                                className={`block text-sm leading-snug ${has ? 'text-fg-muted line-through decoration-fg-subtle/60' : 'font-medium'}`}
+                                                            >
+                                                                {it.name}
+                                                            </span>
+                                                            <span className="mt-0.5 block text-xs text-fg-subtle">
+                                                                {pin
+                                                                    ? here
+                                                                        ? 'Placed on this map'
+                                                                        : `On ${mapName(pin.map)}`
+                                                                    : 'Not placed yet'}
+                                                            </span>
+                                                        </button>
+                                                        <div className="flex shrink-0 items-center">
+                                                            {pin ? (
+                                                                <>
+                                                                    <button
+                                                                        type="button"
+                                                                        aria-label={`Show ${it.name} on the map`}
+                                                                        title="Show on map"
+                                                                        onClick={() =>
+                                                                            locate(
+                                                                                it,
+                                                                            )
+                                                                        }
+                                                                        className={
+                                                                            iconButton
+                                                                        }
+                                                                    >
+                                                                        <MapPin className="size-4" />
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        aria-label={`Move the pin of ${it.name}`}
+                                                                        title="Move pin"
+                                                                        disabled={
+                                                                            !current ||
+                                                                            isEmbed
+                                                                        }
+                                                                        onClick={() =>
+                                                                            setPlacingId(
+                                                                                it.id,
+                                                                            )
+                                                                        }
+                                                                        className={
+                                                                            iconButton
+                                                                        }
+                                                                    >
+                                                                        <Move className="size-4" />
+                                                                    </button>
+                                                                    <button
+                                                                        type="button"
+                                                                        aria-label={`Remove the pin of ${it.name}`}
+                                                                        title="Remove pin"
+                                                                        onClick={() =>
+                                                                            commitMap(
+                                                                                removePin(
+                                                                                    mapData,
+                                                                                    game.id,
+                                                                                    it.id,
+                                                                                ),
+                                                                            )
+                                                                        }
+                                                                        className={`${iconButton} hover:text-danger`}
+                                                                    >
+                                                                        <X className="size-4" />
+                                                                    </button>
+                                                                </>
+                                                            ) : (
                                                                 <button
                                                                     type="button"
-                                                                    aria-label={`Show ${it.name} on the map`}
-                                                                    title="Show on map"
-                                                                    onClick={() =>
-                                                                        locate(
-                                                                            it,
-                                                                        )
-                                                                    }
-                                                                    className={
-                                                                        iconButton
-                                                                    }
-                                                                >
-                                                                    <MapPin className="size-4" />
-                                                                </button>
-                                                                <button
-                                                                    type="button"
-                                                                    aria-label={`Move the pin of ${it.name}`}
-                                                                    title="Move pin"
                                                                     disabled={
                                                                         !current ||
                                                                         isEmbed
                                                                     }
-                                                                    onClick={() =>
+                                                                    title={
+                                                                        isEmbed
+                                                                            ? 'Pins are not available on an embedded map'
+                                                                            : current
+                                                                              ? 'Place on map'
+                                                                              : 'Add a map first'
+                                                                    }
+                                                                    onClick={() => {
+                                                                        setSelectedId(
+                                                                            it.id,
+                                                                        );
                                                                         setPlacingId(
                                                                             it.id,
-                                                                        )
-                                                                    }
-                                                                    className={
-                                                                        iconButton
-                                                                    }
+                                                                        );
+                                                                    }}
+                                                                    className="inline-flex h-8 items-center gap-1 rounded-full border border-line-strong px-2.5 text-xs font-medium text-fg transition-colors duration-150 ease-out hover:border-cobalt-bright hover:bg-cobalt/20 disabled:opacity-40"
                                                                 >
-                                                                    <Move className="size-4" />
+                                                                    <MapPin className="size-3.5" />{' '}
+                                                                    Place
                                                                 </button>
-                                                                <button
-                                                                    type="button"
-                                                                    aria-label={`Remove the pin of ${it.name}`}
-                                                                    title="Remove pin"
-                                                                    onClick={() =>
-                                                                        commitMap(
-                                                                            removePin(
-                                                                                mapData,
-                                                                                game.id,
-                                                                                it.id,
-                                                                            ),
-                                                                        )
-                                                                    }
-                                                                    className={`${iconButton} hover:text-danger`}
-                                                                >
-                                                                    <X className="size-4" />
-                                                                </button>
-                                                            </>
-                                                        ) : (
-                                                            <button
-                                                                type="button"
-                                                                disabled={
-                                                                    !current ||
-                                                                    isEmbed
-                                                                }
-                                                                title={
-                                                                    isEmbed
-                                                                        ? 'Pins are not available on an embedded map'
-                                                                        : current
-                                                                          ? 'Place on map'
-                                                                          : 'Add a map first'
-                                                                }
-                                                                onClick={() => {
-                                                                    setSelectedId(
-                                                                        it.id,
-                                                                    );
-                                                                    setPlacingId(
-                                                                        it.id,
-                                                                    );
-                                                                }}
-                                                                className="inline-flex h-8 items-center gap-1 rounded-full border border-line-strong px-2.5 text-xs font-medium text-fg transition-colors duration-150 ease-out hover:border-cobalt-bright hover:bg-cobalt/20 disabled:opacity-40"
-                                                            >
-                                                                <MapPin className="size-3.5" />{' '}
-                                                                Place
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </li>
+                                                            )}
+                                                        </div>
+                                                    </li>
+                                                </Fragment>
                                             );
                                         })}
                                     </ul>

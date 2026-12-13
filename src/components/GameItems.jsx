@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { motion, useReducedMotion } from 'framer-motion';
 import { Check, Search } from 'lucide-react';
 
@@ -11,6 +11,7 @@ import {
     groupByCategory,
     itemsFor,
     itemStats,
+    regionsOf,
     SEED_ITEMS,
     toggleItem,
 } from '../shared/trophy/items';
@@ -41,6 +42,7 @@ export default function GameItems(props) {
     const [onlyLeft, setOnlyLeft] = useState(hideCollected);
     const [category, setCategory] = useState('all');
     const [query, setQuery] = useState('');
+    const [region, setRegion] = useState('all');
 
     // Sinkronkan state dengan props saat render (bukan lewat useEffect).
     const [prevItems, setPrevItems] = useState(itemProgress);
@@ -63,10 +65,12 @@ export default function GameItems(props) {
         progress[game.id],
     );
     const categories = [...new Set(items.map((i) => i.category))];
+    const regions = regionsOf(items);
 
     const q = query.trim().toLowerCase();
     const visible = items.filter((it) => {
         if (category !== 'all' && it.category !== category) return false;
+        if (region !== 'all' && it.region !== region) return false;
         if (onlyLeft && collectedSet.has(it.id)) return false;
         if (q && !(it.name + ' ' + it.description).toLowerCase().includes(q))
             return false;
@@ -113,13 +117,43 @@ export default function GameItems(props) {
                             className="h-full w-full rounded-full border border-line bg-surface pl-9 pr-3 text-sm text-fg outline-none placeholder:text-fg-subtle focus-visible:border-cobalt-bright"
                         />
                     </label>
-                    {categories.length > 1 && (
-                        <Segmented
-                            value={category}
-                            options={['all', ...categories]}
-                            onChange={setCategory}
-                            render={(o) => (o === 'all' ? 'All' : o)}
-                        />
+                    {categories.length > 1 &&
+                        (categories.length <= 6 ? (
+                            <Segmented
+                                value={category}
+                                options={['all', ...categories]}
+                                onChange={setCategory}
+                                render={(o) => (o === 'all' ? 'All' : o)}
+                            />
+                        ) : (
+                            <select
+                                value={category}
+                                onChange={(e) => setCategory(e.target.value)}
+                                aria-label="Category"
+                                className="h-9 max-w-56 rounded-full border border-line bg-surface px-3 text-sm text-fg outline-none focus-visible:border-cobalt-bright"
+                            >
+                                <option value="all">All categories</option>
+                                {categories.map((c) => (
+                                    <option key={c} value={c}>
+                                        {c}
+                                    </option>
+                                ))}
+                            </select>
+                        ))}
+                    {regions.length > 1 && (
+                        <select
+                            value={region}
+                            onChange={(e) => setRegion(e.target.value)}
+                            aria-label="Region"
+                            className="h-9 max-w-56 rounded-full border border-line bg-surface px-3 text-sm text-fg outline-none focus-visible:border-cobalt-bright"
+                        >
+                            <option value="all">All regions</option>
+                            {regions.map((r) => (
+                                <option key={r} value={r}>
+                                    {r}
+                                </option>
+                            ))}
+                        </select>
                     )}
                     <button
                         type="button"
@@ -178,6 +212,8 @@ export default function GameItems(props) {
                             collectedSet.has(it.id),
                         ).length;
                         const allDone = doneInGroup === list.length;
+                        const multiRegion =
+                            new Set(list.map((x) => x.region ?? '')).size > 1;
                         return (
                             <section key={name} className="flex flex-col gap-3">
                                 <div className="flex items-center justify-between gap-3 px-1">
@@ -196,50 +232,82 @@ export default function GameItems(props) {
                                     </button>
                                 </div>
                                 <ul className="glass divide-y divide-line overflow-hidden rounded-2xl">
-                                    {list.map((it) => {
+                                    {list.map((it, idx) => {
                                         const has = collectedSet.has(it.id);
+                                        const startsRegion =
+                                            multiRegion &&
+                                            it.region &&
+                                            (idx === 0 ||
+                                                list[idx - 1].region !==
+                                                    it.region);
+                                        const inRegion = startsRegion
+                                            ? list.filter(
+                                                  (x) => x.region === it.region,
+                                              )
+                                            : [];
                                         return (
-                                            <li
-                                                key={it.id}
-                                                className={
-                                                    has ? 'bg-white/2' : ''
-                                                }
-                                            >
-                                                <button
-                                                    type="button"
-                                                    role="checkbox"
-                                                    aria-checked={has}
-                                                    onClick={() => tick(it)}
-                                                    className="flex w-full items-start gap-3.5 px-4 py-4 text-left transition-colors duration-150 ease-out hover:bg-white/3 sm:px-5"
-                                                >
-                                                    <span
-                                                        className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border transition-[background-color,border-color] duration-150 ease-out ${
-                                                            has
-                                                                ? 'border-white bg-white text-void'
-                                                                : 'border-line-strong'
-                                                        }`}
-                                                    >
-                                                        {has && (
-                                                            <Check
-                                                                className="size-3.5"
-                                                                strokeWidth={3}
-                                                            />
-                                                        )}
-                                                    </span>
-                                                    <span className="min-w-0 flex-1">
-                                                        <span
-                                                            className={`block text-[15px] leading-snug ${has ? 'text-fg-muted line-through decoration-fg-subtle/60' : 'font-medium'}`}
-                                                        >
-                                                            {it.name}
+                                            <Fragment key={it.id}>
+                                                {startsRegion && (
+                                                    <li className="flex items-center justify-between bg-white/3 px-4 py-2 text-xs font-medium text-fg-muted sm:px-5">
+                                                        <span>{it.region}</span>
+                                                        <span className="tabular-nums text-fg-subtle">
+                                                            {
+                                                                inRegion.filter(
+                                                                    (x) =>
+                                                                        collectedSet.has(
+                                                                            x.id,
+                                                                        ),
+                                                                ).length
+                                                            }
+                                                            /{inRegion.length}
                                                         </span>
-                                                        {it.description && (
-                                                            <span className="mt-1 block text-sm text-fg-subtle">
-                                                                {it.description}
+                                                    </li>
+                                                )}
+                                                <li
+                                                    className={
+                                                        has ? 'bg-white/2' : ''
+                                                    }
+                                                >
+                                                    <button
+                                                        type="button"
+                                                        role="checkbox"
+                                                        aria-checked={has}
+                                                        onClick={() => tick(it)}
+                                                        className="flex w-full items-start gap-3.5 px-4 py-4 text-left transition-colors duration-150 ease-out hover:bg-white/3 sm:px-5"
+                                                    >
+                                                        <span
+                                                            className={`mt-0.5 grid size-5 shrink-0 place-items-center rounded-full border transition-[background-color,border-color] duration-150 ease-out ${
+                                                                has
+                                                                    ? 'border-white bg-white text-void'
+                                                                    : 'border-line-strong'
+                                                            }`}
+                                                        >
+                                                            {has && (
+                                                                <Check
+                                                                    className="size-3.5"
+                                                                    strokeWidth={
+                                                                        3
+                                                                    }
+                                                                />
+                                                            )}
+                                                        </span>
+                                                        <span className="min-w-0 flex-1">
+                                                            <span
+                                                                className={`block text-[15px] leading-snug ${has ? 'text-fg-muted line-through decoration-fg-subtle/60' : 'font-medium'}`}
+                                                            >
+                                                                {it.name}
                                                             </span>
-                                                        )}
-                                                    </span>
-                                                </button>
-                                            </li>
+                                                            {it.description && (
+                                                                <span className="mt-1 block text-sm text-fg-subtle">
+                                                                    {
+                                                                        it.description
+                                                                    }
+                                                                </span>
+                                                            )}
+                                                        </span>
+                                                    </button>
+                                                </li>
+                                            </Fragment>
                                         );
                                     })}
                                 </ul>

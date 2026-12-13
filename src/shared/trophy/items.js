@@ -5,13 +5,155 @@
 // - `id` item harus unik dan JANGAN diubah setelah dipakai (progres disimpan per id).
 // - Menambah item/game baru aman: progres lama tidak terpengaruh.
 // - Isi di bawah hanyalah CONTOH. Ganti dengan item game Anda.
+//
+// Bentuk item: item(id, kategori, nama, deskripsi, wilayah)
+// - kategori : jenis item (mis. 'Helix Glitches'). Dipakai untuk pengelompokan dan ikon.
+// - wilayah  : opsional. Area/kota/distrik tempat item berada (mis. 'Lambeth').
+//              Dipakai untuk filter dan sub-judul di tab Items dan Map.
 
-const item = (id, category, name, description = '') => ({
+const item = (id, category, name, description = '', region = '') => ({
     id,
     category,
     name,
     description,
+    ...(region ? { region } : {}),
 });
+
+/* =====================================================================
+ * Assassin's Creed Syndicate: koleksi per distrik
+ *
+ * Setiap koleksi dibuat sebagai item TERPISAH ("Helix Glitch 7 — Lambeth") supaya
+ * bisa dipin satu per satu di tab Map. Jumlah per distrik berasal dari panduan
+ * komunitas (Steam, "All Collectible Locations") dan cocok dengan total tiap jenis:
+ *   Helix 180, Beer 20, Posters 50, Flowers 30, Music Box 32, Royal 12, Letters 10.
+ * Catatan: judul panduan itu menyebut 320 peti, tetapi jumlah per distriknya bila
+ * dijumlahkan 345 (termasuk 40 di World War I). Angka per distrik yang dipakai.
+ * ===================================================================== */
+
+// Ubah ke false bila Anda tidak ingin melacak peti (345 peti + 26 peti terkunci).
+const ACS_INCLUDE_CHESTS = true;
+
+const ACS_BOROUGHS = [
+    { code: 'wc', name: 'Whitechapel' },
+    { code: 'cl', name: 'City of London' },
+    { code: 'st', name: 'The Strand' },
+    { code: 'wm', name: 'Westminster' },
+    { code: 'th', name: 'The Thames' },
+    { code: 'sw', name: 'Southwark' },
+    { code: 'lb', name: 'Lambeth' },
+    { code: 'ww1', name: 'World War I' },
+];
+
+const ACS_UNLOCK_NOTE =
+    'Lokasinya terbuka di peta setelah semua viewpoint distrik itu disinkronkan.';
+
+const ACS_COLLECTIBLES = [
+    {
+        code: 'sec',
+        category: 'Secrets of London (Music Boxes)',
+        label: 'Music Box',
+        hint: "Semua 32 Music Box dibutuhkan untuk trofi Godlike dan Aegis Outfit di Reuge's Vault (City of London, muncul di peta setelah Sequence 3 Memory 1).",
+        counts: { wc: 4, cl: 5, st: 4, wm: 7, th: 4, sw: 4, lb: 4 },
+    },
+    {
+        code: 'beer',
+        category: 'Vintage Beer Bottles',
+        label: 'Beer Bottle',
+        hint: 'Dibutuhkan untuk trofi Cerevisaphile (20 botol di seluruh London). Peta lokasinya bisa dibeli di toko.',
+        counts: { wc: 3, cl: 5, st: 4, wm: 4, sw: 2, lb: 2 },
+    },
+    {
+        code: 'flower',
+        category: 'Pressed Flowers',
+        label: 'Pressed Flower',
+        hint: 'Dibutuhkan untuk trofi Language of Flowers (30 total). Peta lokasinya bisa dibeli di toko.',
+        counts: { wc: 3, cl: 5, st: 5, wm: 6, th: 3, sw: 4, lb: 4 },
+    },
+    {
+        code: 'poster',
+        category: 'Historical Posters (Illustrations)',
+        label: 'Historical Poster',
+        hint: 'Disebut Illustrations di peta. Dibutuhkan untuk trofi Student of History (50 total). Peta lokasinya bisa dibeli di toko.',
+        counts: { wc: 5, cl: 10, st: 8, wm: 10, th: 4, sw: 7, lb: 6 },
+    },
+    {
+        code: 'royal',
+        category: 'Royal Correspondence',
+        label: 'Royal Correspondence',
+        hint: 'Dibutuhkan untuk trofi A Life in Letters. Seluruh 12 surat berada di Westminster.',
+        counts: { wm: 12 },
+    },
+    {
+        code: 'hg',
+        category: 'Helix Glitches',
+        label: 'Helix Glitch',
+        hint: `Kotak perak berkedip di tempat sulit dijangkau. Muncul di peta saat Anda dekat atau memakai Eagle Vision. ${ACS_UNLOCK_NOTE} Tidak ada trofi khusus.`,
+        counts: {
+            wc: 12,
+            cl: 30,
+            st: 23,
+            wm: 28,
+            th: 23,
+            sw: 24,
+            lb: 20,
+            ww1: 20,
+        },
+    },
+    {
+        code: 'letter',
+        category: 'Letters From the Front',
+        label: 'Letter From the Front',
+        hint: 'Hanya ada di simulasi World War I (terbuka saat Sequence 6, masuk lewat portal di sisi timur The Thames).',
+        counts: { ww1: 10 },
+    },
+    {
+        code: 'chest',
+        category: 'Chests',
+        label: 'Chest',
+        hint: `Peti biasa. ${ACS_UNLOCK_NOTE}`,
+        counts: {
+            wc: 25,
+            cl: 65,
+            st: 50,
+            wm: 60,
+            th: 25,
+            sw: 40,
+            lb: 40,
+            ww1: 40,
+        },
+        optional: true,
+    },
+    {
+        code: 'locked',
+        category: 'Locked Chests',
+        label: 'Locked Chest',
+        hint: `Peti terkunci. ${ACS_UNLOCK_NOTE}`,
+        counts: { wc: 2, cl: 5, st: 4, wm: 5, th: 1, sw: 4, lb: 3, ww1: 2 },
+        optional: true,
+    },
+];
+
+function syndicateCollectibles() {
+    const out = [];
+    for (const def of ACS_COLLECTIBLES) {
+        if (def.optional && !ACS_INCLUDE_CHESTS) continue;
+        for (const b of ACS_BOROUGHS) {
+            const total = def.counts[b.code] ?? 0;
+            for (let n = 1; n <= total; n++) {
+                out.push(
+                    item(
+                        `acs-${def.code}-${b.code}-${String(n).padStart(2, '0')}`,
+                        def.category,
+                        `${def.label} ${n} — ${b.name}`,
+                        `${def.label} ${n} dari ${total} di ${b.name}. ${def.hint}`,
+                        b.name,
+                    ),
+                );
+            }
+        }
+    }
+    return out;
+}
 
 export const ITEMS = {
     astro: [
@@ -54,300 +196,9 @@ export const ITEMS = {
     ],
     syndicate: [
         // ==========================================
-        // WHITECHAPEL
+        // KOLEKSI PER DISTRIK (dibuat otomatis dari tabel ACS_COLLECTIBLES di atas)
         // ==========================================
-        item(
-            'acs-wc-1',
-            'Collectibles',
-            'Helix Glitches — Whitechapel (12)',
-            '12 Helix Glitch tersebar di area industri, atap pabrik, dan gang sempit Whitechapel.',
-        ),
-        item(
-            'acs-wc-2',
-            'Collectibles',
-            'Vintage Beer Bottles — Whitechapel (3)',
-            '3 Vintage Beer Bottle tersembunyi di dalam bangunan/kedai sekitar Whitechapel.',
-        ),
-        item(
-            'acs-wc-3',
-            'Collectibles',
-            'Pressed Flowers — Whitechapel (3)',
-            '3 Pressed Flower berada di sudut area terbuka dan taman kecil Whitechapel.',
-        ),
-        item(
-            'acs-wc-4',
-            'Collectibles',
-            'Historical Posters — Whitechapel (5)',
-            '5 Historical Poster (Illustrations) tertempel di dinding dan lorong Whitechapel.',
-        ),
-        item(
-            'acs-wc-5',
-            'Collectibles',
-            'Secrets of London — Whitechapel (4)',
-            '4 Music Box (Secrets of London) di Whitechapel untuk membuka Aegis Outfit.',
-        ),
-        item(
-            'acs-wc-6',
-            'Collectibles',
-            'Chests & Locked Chests — Whitechapel (25 Chests, 2 Locked)',
-            '25 peti biasa dan 2 peti terkunci di wilayah Whitechapel.',
-        ),
-
-        // ==========================================
-        // CITY OF LONDON
-        // ==========================================
-        item(
-            'acs-cl-1',
-            'Collectibles',
-            'Helix Glitches — City of London (30)',
-            '30 Helix Glitch di kubah, menara, dan bangunan tinggi sekitar City of London.',
-        ),
-        item(
-            'acs-cl-2',
-            'Collectibles',
-            'Vintage Beer Bottles — City of London (5)',
-            '5 Vintage Beer Bottle di dalam bangunan sekitar City of London.',
-        ),
-        item(
-            'acs-cl-3',
-            'Collectibles',
-            'Pressed Flowers — City of London (5)',
-            '5 Pressed Flower di area taman dan halaman sekitar City of London.',
-        ),
-        item(
-            'acs-cl-4',
-            'Collectibles',
-            'Historical Posters — City of London (10)',
-            '10 Historical Poster (Illustrations) di dinding dan gang sekitar City of London.',
-        ),
-        item(
-            'acs-cl-5',
-            'Collectibles',
-            'Secrets of London — City of London (5)',
-            '5 Music Box (Secrets of London) di City of London; lokasi Reuge Vault juga berada di sini.',
-        ),
-        item(
-            'acs-cl-6',
-            'Collectibles',
-            'Chests & Locked Chests — City of London (65 Chests, 5 Locked)',
-            '65 peti biasa dan 5 peti terkunci di wilayah City of London.',
-        ),
-
-        // ==========================================
-        // THE STRAND
-        // ==========================================
-        item(
-            'acs-st-1',
-            'Collectibles',
-            'Helix Glitches — The Strand (23)',
-            '23 Helix Glitch di sekitar Trafalgar Square, teater, dan atap bangunan The Strand.',
-        ),
-        item(
-            'acs-st-2',
-            'Collectibles',
-            'Vintage Beer Bottles — The Strand (4)',
-            '4 Vintage Beer Bottle di dalam bangunan sekitar The Strand.',
-        ),
-        item(
-            'acs-st-3',
-            'Collectibles',
-            'Pressed Flowers — The Strand (5)',
-            '5 Pressed Flower di area taman dan halaman The Strand.',
-        ),
-        item(
-            'acs-st-4',
-            'Collectibles',
-            'Historical Posters — The Strand (8)',
-            '8 Historical Poster (Illustrations) di dinding dan gang sekitar The Strand.',
-        ),
-        item(
-            'acs-st-5',
-            'Collectibles',
-            'Secrets of London — The Strand (4)',
-            '4 Music Box (Secrets of London) di wilayah The Strand.',
-        ),
-        item(
-            'acs-st-6',
-            'Collectibles',
-            'Chests & Locked Chests — The Strand (50 Chests, 4 Locked)',
-            '50 peti biasa dan 4 peti terkunci di wilayah The Strand.',
-        ),
-
-        // ==========================================
-        // WESTMINSTER
-        // ==========================================
-        item(
-            'acs-wm-1',
-            'Collectibles',
-            'Helix Glitches — Westminster (28)',
-            '28 Helix Glitch di sekitar Big Ben, istana, dan taman besar Westminster.',
-        ),
-        item(
-            'acs-wm-2',
-            'Collectibles',
-            'Vintage Beer Bottles — Westminster (4)',
-            '4 Vintage Beer Bottle di dalam bangunan sekitar Westminster.',
-        ),
-        item(
-            'acs-wm-3',
-            'Collectibles',
-            'Pressed Flowers — Westminster (6)',
-            '6 Pressed Flower di taman dan area sekitar Westminster.',
-        ),
-        item(
-            'acs-wm-4',
-            'Collectibles',
-            'Historical Posters — Westminster (10)',
-            '10 Historical Poster (Illustrations) di dinding dan lorong Westminster.',
-        ),
-        item(
-            'acs-wm-5',
-            'Collectibles',
-            'Secrets of London — Westminster (7)',
-            '7 Music Box (Secrets of London) di wilayah Westminster.',
-        ),
-        item(
-            'acs-wm-6',
-            'Collectibles',
-            'Royal Correspondence — Westminster (12)',
-            'Seluruh 12 Royal Correspondence berada di Westminster, di sekitar Buckingham Palace.',
-        ),
-        item(
-            'acs-wm-7',
-            'Collectibles',
-            'Chests & Locked Chests — Westminster (60 Chests, 5 Locked)',
-            '60 peti biasa dan 5 peti terkunci (termasuk skema gear tingkat tinggi) di Westminster.',
-        ),
-
-        // ==========================================
-        // THE THAMES
-        // ==========================================
-        item(
-            'acs-th-1',
-            'Collectibles',
-            'Helix Glitches — The Thames (23)',
-            '23 Helix Glitch di jembatan, tiang kapal, tongkang, dan sepanjang Sungai Thames.',
-        ),
-        item(
-            'acs-th-2',
-            'Collectibles',
-            'Pressed Flowers — The Thames (3)',
-            '3 Pressed Flower di area tepi sungai dan dermaga The Thames.',
-        ),
-        item(
-            'acs-th-3',
-            'Collectibles',
-            'Historical Posters — The Thames (4)',
-            '4 Historical Poster (Illustrations) di area dermaga dan struktur Sungai Thames.',
-        ),
-        item(
-            'acs-th-4',
-            'Collectibles',
-            'Secrets of London — The Thames (4)',
-            '4 Music Box (Secrets of London) di kapal/area Sungai Thames.',
-        ),
-        item(
-            'acs-th-5',
-            'Collectibles',
-            'Chests & Locked Chests — The Thames (25 Chests, 1 Locked)',
-            '25 peti biasa dan 1 peti terkunci di atas kapal dan dermaga Sungai Thames.',
-        ),
-
-        // ==========================================
-        // SOUTHWARK
-        // ==========================================
-        item(
-            'acs-sw-1',
-            'Collectibles',
-            'Helix Glitches — Southwark (24)',
-            '24 Helix Glitch di distrik industri, jalur kereta, dan atap bangunan Southwark.',
-        ),
-        item(
-            'acs-sw-2',
-            'Collectibles',
-            'Vintage Beer Bottles — Southwark (2)',
-            '2 Vintage Beer Bottle di dalam bangunan sekitar Southwark.',
-        ),
-        item(
-            'acs-sw-3',
-            'Collectibles',
-            'Pressed Flowers — Southwark (4)',
-            '4 Pressed Flower di area sekitar Southwark.',
-        ),
-        item(
-            'acs-sw-4',
-            'Collectibles',
-            'Historical Posters — Southwark (7)',
-            '7 Historical Poster (Illustrations) di dinding dan gang sekitar Southwark.',
-        ),
-        item(
-            'acs-sw-5',
-            'Collectibles',
-            'Secrets of London — Southwark (4)',
-            '4 Music Box (Secrets of London) di wilayah Southwark.',
-        ),
-        item(
-            'acs-sw-6',
-            'Collectibles',
-            'Chests & Locked Chests — Southwark (40 Chests, 4 Locked)',
-            '40 peti biasa dan 4 peti terkunci di wilayah Southwark.',
-        ),
-
-        // ==========================================
-        // LAMBETH
-        // ==========================================
-        item(
-            'acs-lb-1',
-            'Collectibles',
-            'Helix Glitches — Lambeth (20)',
-            '20 Helix Glitch di sekitar rumah sakit jiwa, dermaga, dan atap bangunan Lambeth.',
-        ),
-        item(
-            'acs-lb-2',
-            'Collectibles',
-            'Vintage Beer Bottles — Lambeth (2)',
-            '2 Vintage Beer Bottle di dalam bangunan sekitar Lambeth.',
-        ),
-        item(
-            'acs-lb-3',
-            'Collectibles',
-            'Pressed Flowers — Lambeth (4)',
-            '4 Pressed Flower di area sekitar Lambeth.',
-        ),
-        item(
-            'acs-lb-4',
-            'Collectibles',
-            'Historical Posters — Lambeth (6)',
-            '6 Historical Poster (Illustrations) di dinding dan lorong Lambeth.',
-        ),
-        item(
-            'acs-lb-5',
-            'Collectibles',
-            'Secrets of London — Lambeth (4)',
-            '4 Music Box (Secrets of London) di wilayah Lambeth.',
-        ),
-        item(
-            'acs-lb-6',
-            'Collectibles',
-            'Chests & Locked Chests — Lambeth (40 Chests, 3 Locked)',
-            '40 peti biasa dan 3 peti terkunci di wilayah Lambeth.',
-        ),
-
-        // ==========================================
-        // WORLD WAR I (RIFT / ANOMALY)
-        // ==========================================
-        item(
-            'acs-ww1-1',
-            'Collectibles',
-            'Helix Glitches — World War I (20)',
-            '20 Helix Glitch di area simulasi World War I London.',
-        ),
-        item(
-            'acs-ww1-2',
-            'Collectibles',
-            'Letters From The Front — World War I (10)',
-            '10 surat koleksi yang tersebar di area World War I.',
-        ),
+        ...syndicateCollectibles(),
 
         // ==========================================
         // OUTFITS (JACOB & EVIE)
@@ -434,37 +285,37 @@ export const ITEMS = {
         // ==========================================
         item(
             'acs-gear-1',
-            'Gear',
+            'Gear & Gadgets',
             "Devil's Handshake Gauntlet",
             'Gauntlet tingkat tertinggi; skema ditemukan di peti Westminster dan dibuat dengan material langka.',
         ),
         item(
             'acs-gear-2',
-            'Gear',
+            'Gear & Gadgets',
             "Lady Melyne's Cloak (Evie)",
             'Cloak tingkat tertinggi untuk Evie; dibuat dari skema peti tingkat tinggi.',
         ),
         item(
             'acs-gear-3',
-            'Gear',
+            'Gear & Gadgets',
             "The Monster's Belt (Jacob)",
             'Belt tingkat tertinggi untuk Jacob; memberi bonus health dan pertahanan maksimal.',
         ),
         item(
             'acs-gear-4',
-            'Gear',
+            'Gear & Gadgets',
             'Rope Launcher',
             'Didapat dari Alexander Graham Bell di Sequence 3 untuk zip-line vertikal dan horizontal.',
         ),
         item(
             'acs-gear-5',
-            'Gear',
+            'Gear & Gadgets',
             'Voltaic Bombs',
             'Terbuka setelah membantu Alexander Graham Bell di Sequence 4; memberi efek kejut/stun.',
         ),
         item(
             'acs-gear-6',
-            'Gear',
+            'Gear & Gadgets',
             'Hallucinogenic Darts',
             'Terbuka lewat Alexander Graham Bell di Sequence 4; membuat musuh saling serang.',
         ),
@@ -474,19 +325,19 @@ export const ITEMS = {
         // ==========================================
         item(
             'acs-upg-1',
-            'Upgrades',
+            'Gang Upgrades',
             'Ringleader — Rook Training',
             'Meningkatkan level dan kekuatan bertarung anggota geng The Rooks.',
         ),
         item(
             'acs-upg-2',
-            'Upgrades',
+            'Gang Upgrades',
             'Insider — Police Bribes & Black Market',
             'Menurunkan tingkat buronan polisi serta mengurangi biaya item dan material di toko.',
         ),
         item(
             'acs-upg-3',
-            'Upgrades',
+            'Gang Upgrades',
             'Swindler — Train Safe & Pub Income',
             'Meningkatkan pendapatan pasif yang masuk ke brankas markas kereta (Train Safe).',
         ),
@@ -1106,6 +957,11 @@ export function itemStats(items, collectedIds = []) {
         total,
         percent: total ? Math.round((done / total) * 100) : 0,
     };
+}
+
+/** Daftar wilayah unik (sesuai urutan kemunculan) dari sekumpulan item. */
+export function regionsOf(items) {
+    return [...new Set(items.map((i) => i.region).filter(Boolean))];
 }
 
 export function groupByCategory(items) {

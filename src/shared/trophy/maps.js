@@ -47,6 +47,52 @@ export const MAPS = {
 // Ikon yang Anda atur lewat tombol "Icons" di tab Map bersifat pribadi per akun.
 // Tombol "Publish" di tab Map membuatkan kode untuk ditempel di sini.
 export const ICONS = {
+    // Assassin's Creed Syndicate: satu ikon dan warna per jenis koleksi (terlihat semua pengunjung).
+    syndicate: {
+        categories: {
+            'Helix Glitches': {
+                kind: 'preset',
+                value: 'zap',
+                color: '#06b6d4',
+            },
+            'Secrets of London (Music Boxes)': {
+                kind: 'preset',
+                value: 'music',
+                color: '#ec4899',
+            },
+            'Vintage Beer Bottles': {
+                kind: 'preset',
+                value: 'bottle',
+                color: '#f59e0b',
+            },
+            'Pressed Flowers': {
+                kind: 'preset',
+                value: 'flower',
+                color: '#22c55e',
+            },
+            'Historical Posters (Illustrations)': {
+                kind: 'preset',
+                value: 'poster',
+                color: '#a855f7',
+            },
+            'Royal Correspondence': {
+                kind: 'preset',
+                value: 'crown',
+                color: '#ef4444',
+            },
+            'Letters From the Front': {
+                kind: 'preset',
+                value: 'mail',
+                color: '#94a3b8',
+            },
+            Chests: { kind: 'preset', value: 'chest', color: '#d97706' },
+            'Locked Chests': {
+                kind: 'preset',
+                value: 'lock',
+                color: '#b91c1c',
+            },
+        },
+    },
     // astro: {
     //     game: { kind: 'preset', value: 'pin', color: '#3b6cf0' },
     //     categories: { Collectibles: { kind: 'emoji', value: '🧩' } },
