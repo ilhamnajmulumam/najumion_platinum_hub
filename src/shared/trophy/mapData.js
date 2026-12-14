@@ -25,7 +25,50 @@ export function resolveSrc(src) {
     const s = String(src ?? '').trim();
     if (/^(https?:|data:|blob:)/i.test(s)) return s;
     const base = import.meta.env?.BASE_URL ?? '/';
-    return `${base}${s.replace(/^\/+/, '')}`;
+    // "public/maps/a.jpg", "./maps/a.jpg" dan "/maps/a.jpg" semuanya berarti "maps/a.jpg"
+    const path = s
+        .replace(/\\/g, '/')
+        .replace(/^(\.?\/+)+/, '')
+        .replace(/^public\//i, '');
+    return `${base}${path}`;
+}
+
+/**
+ * Periksa alamat gambar peta sebelum disimpan. Mengembalikan { src } bila bisa dipakai
+ * (sudah dirapikan), atau { error } bila alamat itu tidak akan tampil di situs yang terbit.
+ */
+export function normalizeImageSrc(input) {
+    const raw = String(input ?? '').trim();
+    if (!raw) return { error: 'Enter an image address.' };
+    const s = raw.replace(/\\/g, '/');
+
+    if (/^(file:|[a-zA-Z]:\/)/.test(s)) {
+        return {
+            error: 'That is a path on your own computer, so no one else can see it. Copy the file into public/maps/ and type maps/<file name>.',
+        };
+    }
+    if (/^blob:/i.test(s)) {
+        return { error: 'A blob: address only lasts for one browser session.' };
+    }
+    if (/^https?:\/\/(localhost|127\.|0\.0\.0\.0|192\.168\.|10\.)/i.test(s)) {
+        return {
+            error: 'A localhost address only works on your own computer. Put the file in public/maps/ and type maps/<file name>.',
+        };
+    }
+    if (/^http:\/\//i.test(s)) {
+        return {
+            error: 'Use an https:// address. Plain http images are blocked on GitHub Pages.',
+        };
+    }
+    if (/^(https:|data:)/i.test(s)) return { src: s };
+
+    const path = s.replace(/^(\.?\/+)+/, '').replace(/^public\//i, '');
+    if (/^src\//i.test(path)) {
+        return {
+            error: 'Files in src/ are not published. Move the file to public/maps/ and type maps/<file name>.',
+        };
+    }
+    return { src: path };
 }
 
 /**
@@ -518,7 +561,8 @@ const indent = (text, spaces) =>
 export function exportBuiltinSnippet(mapData, gameId) {
     const pins = pinsFor(mapData, gameId);
     const maps = mapsFor(mapData, gameId).map((m) => {
-        const entry = { id: m.id, name: m.name, src: m.src };
+        const fixed = m.kind === 'embed' ? null : normalizeImageSrc(m.src);
+        const entry = { id: m.id, name: m.name, src: fixed?.src ?? m.src };
         if (m.kind === 'embed') entry.kind = 'embed';
         const onMap = {};
         for (const [iid, p] of Object.entries(pins)) {

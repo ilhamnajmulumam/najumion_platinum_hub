@@ -36,6 +36,7 @@ import {
     focusView,
     luminance,
     mapsFor,
+    normalizeImageSrc,
     panView,
     parseEmbedSrc,
     pinsFor,
@@ -207,6 +208,13 @@ export default function GameMap(props) {
                 );
                 return;
             }
+        } else {
+            const checked = normalizeImageSrc(src);
+            if (checked.error) {
+                setAddError(checked.error);
+                return;
+            }
+            src = checked.src;
         }
         const { data, id } = addMap(mapData, game.id, {
             name,
@@ -493,9 +501,10 @@ export default function GameMap(props) {
                                 <>
                                     <input
                                         value={newSrc}
-                                        onChange={(e) =>
-                                            setNewSrc(e.target.value)
-                                        }
+                                        onChange={(e) => {
+                                            setNewSrc(e.target.value);
+                                            setAddError('');
+                                        }}
                                         placeholder="Image URL, or a file in public/, e.g. maps/overworld.jpg"
                                         className={inputClass}
                                     />
@@ -1410,10 +1419,18 @@ function MapViewer({
                 </div>
             </div>
             {failed && (
-                <p className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-fg-muted">
-                    The map image could not be loaded. Check the URL or the file
-                    path.
-                </p>
+                <div className="absolute inset-0 grid place-items-center px-6 text-center text-sm text-fg-muted">
+                    <div className="flex max-w-md flex-col gap-2">
+                        <p>
+                            The map image could not be loaded. Check that the
+                            file exists in public/maps/ and was pushed to
+                            GitHub.
+                        </p>
+                        <p className="break-all text-xs text-fg-subtle">
+                            Tried: {src}
+                        </p>
+                    </div>
+                </div>
             )}
         </div>
     );

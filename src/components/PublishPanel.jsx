@@ -1,6 +1,10 @@
 import { useRef, useState } from 'react';
 
-import { exportBuiltinSnippet } from '../shared/trophy/mapData';
+import {
+    exportBuiltinSnippet,
+    mapsFor,
+    normalizeImageSrc,
+} from '../shared/trophy/mapData';
 
 /**
  * Membuat kode untuk maps.js dari peta, pin, area, dan ikon yang Anda atur,
@@ -10,6 +14,11 @@ export default function PublishPanel({ gameId, mapData, onClose }) {
     const [copied, setCopied] = useState(false);
     const area = useRef(null);
     const code = exportBuiltinSnippet(mapData, gameId);
+    // Peta gambar yang alamatnya tidak akan tampil di situs yang terbit
+    const problems = mapsFor(mapData, gameId)
+        .filter((m) => m.kind !== 'embed')
+        .map((m) => ({ name: m.name, error: normalizeImageSrc(m.src).error }))
+        .filter((m) => m.error);
 
     async function copy() {
         try {
@@ -56,6 +65,24 @@ export default function PublishPanel({ gameId, mapData, onClose }) {
                     sees the result.
                 </li>
             </ol>
+            {problems.length > 0 && (
+                <div
+                    role="alert"
+                    className="rounded-2xl border border-danger/40 bg-danger/10 p-3 text-xs text-danger"
+                >
+                    <p className="font-medium">
+                        Fix these maps first, or others will not see their
+                        images:
+                    </p>
+                    <ul className="mt-1 list-disc space-y-1 pl-5">
+                        {problems.map((m) => (
+                            <li key={m.name}>
+                                <strong>{m.name}</strong>: {m.error}
+                            </li>
+                        ))}
+                    </ul>
+                </div>
+            )}
             <textarea
                 ref={area}
                 readOnly
